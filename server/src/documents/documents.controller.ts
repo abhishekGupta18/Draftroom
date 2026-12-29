@@ -6,6 +6,7 @@ import {
   Get,
   HttpCode,
   Param,
+  ParseIntPipe,
   ParseUUIDPipe,
   Patch,
   Post,
@@ -35,6 +36,12 @@ class SaveContentDto {
   @IsObject()
   content: object;
 
+  @IsInt()
+  @Min(1)
+  baseVersion: number;
+}
+
+class RestoreDto {
   @IsInt()
   @Min(1)
   baseVersion: number;
@@ -86,6 +93,30 @@ export class DocumentsController {
   @Put(':id/content')
   saveContent(@UserId() userId: string, @Param('id', ParseUUIDPipe) id: string, @Body() body: SaveContentDto) {
     return this.documents.saveContent(userId, id, body.content, body.baseVersion);
+  }
+
+  @Get(':id/versions')
+  listVersions(@UserId() userId: string, @Param('id', ParseUUIDPipe) id: string) {
+    return this.documents.listVersions(userId, id);
+  }
+
+  @Get(':id/versions/:version')
+  getVersion(
+    @UserId() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('version', ParseIntPipe) version: number,
+  ) {
+    return this.documents.getVersion(userId, id, version);
+  }
+
+  @Post(':id/versions/:version/restore')
+  restoreVersion(
+    @UserId() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('version', ParseIntPipe) version: number,
+    @Body() { baseVersion }: RestoreDto,
+  ) {
+    return this.documents.restoreVersion(userId, id, version, baseVersion);
   }
 
   @Delete(':id')

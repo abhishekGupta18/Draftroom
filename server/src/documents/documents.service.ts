@@ -28,6 +28,13 @@ interface DocumentDetail extends DocumentSummary {
   version: number;
 }
 
+interface VersionSummary {
+  version: number;
+  savedBy: User;
+  savedAt: Date;
+  restoredFrom: number | null;
+}
+
 const RANK: Record<Role, number> = { viewer: 1, editor: 2, owner: 3 };
 
 /**
@@ -47,6 +54,34 @@ const ACCESSIBLE_DOCUMENTS = `
   left join document_shares mine on mine.document_id = d.id and mine.user_id = $1
   where (d.owner_id = $1 or mine.user_id is not null)`;
 
+/**
+ * Updates the document and its history in one statement, so they cannot drift apart.
+ *
+ * Nothing is written unless the document is still at the version the caller loaded.
+ * Autosave runs every few seconds, so one person's saves within ten minutes share a
+ * history entry. The original document and restored versions always keep their own.
+ */
+const SAVE_WITH_HISTORY = `
+  with saved as (
+    update documents set content = $1, version = version + 1, updated_at = now(), updated_by = $2
+    where id = $3 and version = $4
+    returning id, version, content, updated_by, updated_at
+  ), merged as (
+    update document_versions v set version = saved.version, content = saved.content, saved_at = saved.updated_at
+    from saved
+    where v.document_id = saved.id
+      and v.version = (select max(version) from document_versions where document_id = saved.id)
+      and v.saved_by = saved.updated_by
+      and v.started_at > now() - interval '10 minutes'
+      and v.version > 1 and v.restored_from is null and $5::int is null
+    returning v.version
+  ), added as (
+    insert into document_versions (document_id, version, content, saved_by, restored_from)
+    select id, version, content, updated_by, $5::int from saved
+    where not exists (select 1 from merged)
+  )
+  select version, updated_at as "updatedAt" from saved`;
+
 @Injectable()
 export class DocumentsService {
   constructor(private readonly db: Db) {}
@@ -65,7 +100,13 @@ export class DocumentsService {
 
   async create(userId: string, title = 'Untitled document', content: JSONContent = EMPTY_CONTENT) {
     const row = await this.db.one<{ id: string }>(
-      `insert into documents (owner_id, title, content, updated_by) values ($1, $2, $3, $1) returning id`,
+      `with created as (
+         insert into documents (owner_id, title, content, updated_by) values ($1, $2, $3, $1)
+         returning id, version, content, updated_by
+       ), history as (
+         insert into document_versions (document_id, version, content, saved_by) select * from created
+       )
+       select id from created`,
       [userId, title, JSON.stringify(content)],
     );
     return this.get(userId, row!.id);
@@ -94,10 +135,6 @@ export class DocumentsService {
     return { title };
   }
 
-  /**
-   * Saves only if nobody has saved since the caller loaded the document.
-   * The version check lives in the UPDATE itself, so two simultaneous saves cannot both win.
-   */
   async saveContent(userId: string, id: string, content: unknown, baseVersion: number) {
     await this.get(userId, id, 'editor');
     let valid: JSONContent;
@@ -107,12 +144,56 @@ export class DocumentsService {
       throw new BadRequestException('The document contains formatting this editor does not support.');
     }
 
-    const saved = await this.db.one<{ version: number; updatedAt: Date }>(
-      `update documents set content = $1, version = version + 1, updated_at = now(), updated_by = $2
-       where id = $3 and version = $4
-       returning version, updated_at as "updatedAt"`,
-      [JSON.stringify(valid), userId, id, baseVersion],
+    return this.write(userId, id, valid, baseVersion);
+  }
+
+  /** History can hold text that was later removed, so it is for people who can edit. */
+  async listVersions(userId: string, id: string) {
+    await this.get(userId, id, 'editor');
+    return this.db.query<VersionSummary>(
+      `select v.version, v.saved_at as "savedAt", v.restored_from as "restoredFrom",
+              json_build_object('id', u.id, 'name', u.name, 'email', u.email, 'color', u.color) as "savedBy"
+       from document_versions v join users u on u.id = v.saved_by
+       where v.document_id = $1 order by v.version desc`,
+      [id],
     );
+  }
+
+  async getVersion(userId: string, id: string, version: number) {
+    await this.get(userId, id, 'editor');
+    const found = await this.db.one<{ content: JSONContent }>(
+      'select content from document_versions where document_id = $1 and version = $2',
+      [id, version],
+    );
+    if (!found) throw new NotFoundException('That version is no longer in the history. Open the history again.');
+    return found;
+  }
+
+  /** Restoring saves the old content as a new version, so the restore itself can be undone. */
+  async restoreVersion(userId: string, id: string, version: number, baseVersion: number) {
+    const { content } = await this.getVersion(userId, id, version);
+    await this.write(userId, id, content, baseVersion, version);
+    return this.get(userId, id);
+  }
+
+  /**
+   * Writes only if nobody has saved since the caller loaded the document.
+   * The version check lives in the UPDATE itself, so two simultaneous saves cannot both win.
+   */
+  private async write(
+    userId: string,
+    id: string,
+    content: JSONContent,
+    baseVersion: number,
+    restoredFrom: number | null = null,
+  ) {
+    const saved = await this.db.one<{ version: number; updatedAt: Date }>(SAVE_WITH_HISTORY, [
+      JSON.stringify(content),
+      userId,
+      id,
+      baseVersion,
+      restoredFrom,
+    ]);
     if (saved) return saved;
 
     const current = await this.get(userId, id);

@@ -20,6 +20,12 @@ export interface DocumentDetail extends DocumentSummary {
   content: JSONContent;
   version: number;
 }
+export interface VersionSummary {
+  version: number;
+  savedBy: User;
+  savedAt: string;
+  restoredFrom: number | null;
+}
 export type Share = User & { role: ShareRole };
 
 export class ApiError extends Error {
@@ -83,6 +89,12 @@ export const api = {
   saveContent: (id: string, content: JSONContent, baseVersion: number) =>
     call<{ version: number; updatedAt: string }>('PUT', `/documents/${id}/content`, { content, baseVersion }),
   deleteDocument: (id: string) => call<void>('DELETE', `/documents/${id}`),
+
+  listVersions: (id: string) => call<VersionSummary[]>('GET', `/documents/${id}/versions`),
+  getVersion: (id: string, version: number) =>
+    call<{ content: JSONContent }>('GET', `/documents/${id}/versions/${version}`),
+  restoreVersion: (id: string, version: number, baseVersion: number) =>
+    call<DocumentDetail>('POST', `/documents/${id}/versions/${version}/restore`, { baseVersion }),
 
   listShares: (id: string) => call<Share[]>('GET', `/documents/${id}/shares`),
   share: (id: string, email: string, role: ShareRole) =>

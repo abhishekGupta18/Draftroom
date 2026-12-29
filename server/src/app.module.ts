@@ -4,8 +4,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { AuthController } from './auth/auth.controller.js';
 import { AuthGuard, Public } from './auth/auth.guard.js';
 import { connect, Db } from './db/db.js';
-import { migrate } from './db/schema.js';
-import { seed } from './db/seed.js';
+import { prepareDatabase } from './db/schema.js';
 import { DocumentsController } from './documents/documents.controller.js';
 import { DocumentsService } from './documents/documents.service.js';
 
@@ -48,8 +47,7 @@ class DbLifecycle implements OnApplicationShutdown {
       provide: Db,
       useFactory: async () => {
         const db = connect();
-        await migrate(db);
-        await seed(db);
+        await prepareDatabase(db);
         return db;
       },
     },

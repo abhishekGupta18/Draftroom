@@ -492,7 +492,65 @@ dialog::backdrop {
   min-width: 0;
 }
 
+/* Version history */
+dialog.wide {
+  width: min(940px, calc(100vw - 32px));
+}
+.history {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  height: min(56vh, 520px);
+  border: 1px solid var(--rule);
+}
+.history > ul {
+  overflow-y: auto;
+  border-right: 1px solid var(--rule);
+}
+.history > ul > li button {
+  width: 100%;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 0;
+  text-align: left;
+}
+.history > ul > li button:hover {
+  background: var(--wash);
+}
+.history > ul > li button[aria-pressed="true"] {
+  background: var(--desk);
+}
+.history > ul > li strong {
+  font-weight: 600;
+}
+.history-preview {
+  overflow-y: auto;
+  padding: 28px 32px;
+}
+.history-preview .tiptap {
+  min-height: 0;
+  font-size: 16px;
+}
+.dialog-actions .muted {
+  flex: 1;
+  font-size: 14px;
+}
+
 @media (max-width: 720px) {
+  .history {
+    grid-template-columns: 1fr;
+    grid-template-rows: 150px minmax(0, 1fr);
+  }
+  .history > ul {
+    border-right: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .dialog-actions {
+    flex-wrap: wrap;
+  }
+  .dialog-actions .muted {
+    flex-basis: 100%;
+  }
   .account-name {
     display: none;
   }

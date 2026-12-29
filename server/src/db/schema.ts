@@ -1,4 +1,5 @@
 import type { Db } from './db.js';
+import { seed } from './seed.js';
 
 /** Idempotent, so it runs on every boot. A growing app would move to numbered migrations. */
 const STATEMENTS = [
@@ -27,8 +28,33 @@ const STATEMENTS = [
      primary key (document_id, user_id)
    )`,
   `create index if not exists document_shares_user_idx on document_shares(user_id)`,
+  `create table if not exists document_versions (
+     document_id   uuid not null references documents(id) on delete cascade,
+     version       integer not null,
+     content       jsonb not null,
+     saved_by      text not null references users(id),
+     started_at    timestamptz not null default now(),
+     saved_at      timestamptz not null default now(),
+     restored_from integer,
+     primary key (document_id, version)
+   )`,
 ];
 
-export async function migrate(db: Db) {
+async function migrate(db: Db) {
   for (const statement of STATEMENTS) await db.query(statement);
+}
+
+/** Gives documents that have no history yet (seeded, or older than this feature) their first entry. */
+export async function startHistory(db: Db) {
+  await db.query(
+    `insert into document_versions (document_id, version, content, saved_by, started_at, saved_at)
+     select id, version, content, updated_by, updated_at, updated_at from documents d
+     where not exists (select 1 from document_versions v where v.document_id = d.id)`,
+  );
+}
+
+export async function prepareDatabase(db: Db) {
+  await migrate(db);
+  await seed(db);
+  await startHistory(db);
 }

@@ -2,7 +2,7 @@
 
 A lightweight shared document editor: write with basic formatting, import a file, and share with a teammate as an editor or a viewer.
 
-**Live app:** TODO: paste the live URL
+**Live app:** https://draftroom-p90j.onrender.com
 
 The free host sleeps when idle, so the first visit can take about a minute.
 
@@ -41,12 +41,14 @@ Open http://localhost:5173. Data is kept in `server/data`; delete that folder to
 - **Formatting:** bold, italic, underline, three heading levels, bulleted and numbered lists, quotes, undo and redo.
 - **File import:** `.txt` (UTF-8), `.md` and `.docx`, up to 2 MB. The file becomes a new document you own. Images are left out and tables become plain text, and the app says so when it happens. Try the files in `samples/`.
 - **Sharing:** the owner grants view or edit access by email, changes it, or removes it. Owned and shared documents are listed separately, and each document carries its owner's colour.
+- **Version history:** see who saved what and when, preview an earlier version, and restore it. A restore is saved as a new version, so it can be undone too. One person's saves within ten minutes share an entry.
 - **Conflicts:** if someone else saved first, your save is refused rather than overwriting theirs. You can keep your version as a copy or open the latest.
 
 | | Viewer | Editor | Owner |
 | --- | --- | --- | --- |
 | Read | Yes | Yes | Yes |
 | Edit and rename | | Yes | Yes |
+| See and restore earlier versions | | Yes | Yes |
 | Share and delete | | | Yes |
 
 ## Deploy

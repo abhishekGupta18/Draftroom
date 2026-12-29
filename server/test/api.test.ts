@@ -7,11 +7,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/configure-app.js';
 import { connectInMemory, Db } from '../src/db/db.js';
-import { migrate } from '../src/db/schema.js';
-import { seed } from '../src/db/seed.js';
+import { prepareDatabase, startHistory } from '../src/db/schema.js';
 
 /** Runs the real app over HTTP against an in-memory Postgres. Nothing is mocked. */
 let app: NestExpressApplication;
+let db: Db;
 const tokens: Record<string, string> = {};
 
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
@@ -30,9 +30,8 @@ const importFile = (name: string, bytes: Buffer | string) =>
   as('maya', 'post', '/documents/import').attach('file', Buffer.from(bytes), name);
 
 beforeAll(async () => {
-  const db = connectInMemory();
-  await migrate(db);
-  await seed(db);
+  db = connectInMemory();
+  await prepareDatabase(db);
   const module = await Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(Db)
     .useValue(db)
@@ -162,6 +161,93 @@ describe('sharing', () => {
     await share(id, 'nobody', 'viewer').expect(404);
     await share(id, 'maya', 'viewer').expect(400);
     await share(id, 'ben', 'admin').expect(400);
+  });
+});
+
+describe('version history', () => {
+  const save = (user: string, id: string, text: string, baseVersion: number) =>
+    as(user, 'put', `/documents/${id}/content`)
+      .send({ content: doc(p(text)), baseVersion })
+      .expect(200);
+  const versions = async (id: string) =>
+    (await as('maya', 'get', `/documents/${id}/versions`).expect(200)).body as {
+      version: number;
+      savedBy: { name: string };
+      restoredFrom: number | null;
+    }[];
+
+  it("groups one person's autosaves, and keeps the original and other people's work apart", async () => {
+    const { id } = await createDocument();
+    await share(id, 'ben', 'editor').expect(201);
+    await save('maya', id, 'Draft', 1);
+    await save('maya', id, 'Draft, finished', 2);
+    await save('ben', id, 'Rewritten', 3);
+
+    expect((await versions(id)).map(({ version, savedBy }) => [version, savedBy.name])).toEqual([
+      [4, 'Ben Carter'],
+      [3, 'Maya Rao'],
+      [1, 'Maya Rao'],
+    ]);
+    const { body } = await as('maya', 'get', `/documents/${id}/versions/3`).expect(200);
+    expect(JSON.stringify(body.content)).toContain('Draft, finished');
+  });
+
+  it('starts a new entry after ten minutes', async () => {
+    const { id } = await createDocument();
+    await save('maya', id, 'Morning', 1);
+    await db.query(`update document_versions set started_at = now() - interval '11 minutes' where document_id = $1`, [
+      id,
+    ]);
+    await save('maya', id, 'Afternoon', 2);
+    expect((await versions(id)).map(({ version }) => version)).toEqual([3, 2, 1]);
+  });
+
+  it('restores an old version as a new one, so nothing is lost', async () => {
+    const { id } = await createDocument();
+    await share(id, 'ben', 'editor').expect(201);
+    await save('maya', id, 'Good text', 1);
+    await save('ben', id, 'Oops', 2);
+
+    const { body } = await as('maya', 'post', `/documents/${id}/versions/2/restore`)
+      .send({ baseVersion: 3 })
+      .expect(201);
+    expect(body.version).toBe(4);
+    expect(JSON.stringify(body.content)).toContain('Good text');
+
+    await save('maya', id, 'Good text, continued', 4);
+    expect((await versions(id)).map(({ version, restoredFrom }) => [version, restoredFrom])).toEqual([
+      [5, null],
+      [4, 2],
+      [3, null],
+      [2, null],
+      [1, null],
+    ]);
+  });
+
+  it('does not restore over a save the person has not seen', async () => {
+    const { id } = await createDocument();
+    await save('maya', id, 'Newer', 1);
+    await as('maya', 'post', `/documents/${id}/versions/1/restore`).send({ baseVersion: 1 }).expect(409);
+    expect((await versions(id)).map(({ version }) => version)).toEqual([2, 1]);
+  });
+
+  it('is closed to viewers and strangers', async () => {
+    const { id } = await createDocument();
+    await share(id, 'chloe', 'viewer').expect(201);
+    await as('chloe', 'get', `/documents/${id}/versions`).expect(403);
+    await as('chloe', 'get', `/documents/${id}/versions/1`).expect(403);
+    await as('chloe', 'post', `/documents/${id}/versions/1/restore`).send({ baseVersion: 1 }).expect(403);
+    await as('ben', 'get', `/documents/${id}/versions`).expect(404);
+    await as('maya', 'get', `/documents/${id}/versions/99`).expect(404);
+  });
+
+  it('gives documents from before this feature a starting point, once', async () => {
+    const { id } = await createDocument();
+    await save('maya', id, 'Existing text', 1);
+    await db.query('delete from document_versions where document_id = $1', [id]);
+    await startHistory(db);
+    await startHistory(db);
+    expect((await versions(id)).map(({ version }) => version)).toEqual([2]);
   });
 });
 

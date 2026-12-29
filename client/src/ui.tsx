@@ -27,7 +27,8 @@ export function Account({ user, onSignOut }: { user: User; onSignOut: () => void
 }
 
 /** Native <dialog>: focus trapping, Escape and the backdrop come from the browser. */
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Dialog(props: { title: string; wide?: boolean; onClose: () => void; children: ReactNode }) {
+  const { title, wide, onClose, children } = props;
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = ref.current;
@@ -39,6 +40,7 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
     <dialog
       ref={ref}
       aria-label={title}
+      className={wide ? 'wide' : undefined}
       onCancel={(event) => {
         event.preventDefault();
         onClose();

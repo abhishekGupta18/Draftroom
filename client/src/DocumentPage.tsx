@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
-import { ArrowLeft, UserPlus, Users } from 'lucide-react';
+import { ArrowLeft, History, UserPlus, Users } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { editorExtensions, MAX_TITLE_LENGTH } from '@draftroom/shared';
 import { api, ApiError, errorMessage, type DocumentDetail, type User } from './api';
+import { HistoryDialog } from './HistoryDialog';
 import { ShareDialog } from './ShareDialog';
 import { Toolbar } from './Toolbar';
 import { Account } from './ui';
@@ -73,6 +74,7 @@ function OpenDocument({ user, onSignOut, document: doc, onChange, onGone }: Open
   const navigate = useNavigate();
   const canEdit = doc.role !== 'viewer';
   const [sharing, setSharing] = useState(false);
+  const [showingHistory, setShowingHistory] = useState(false);
   const [notice, setNotice] = useState<string>(
     ((useLocation().state as { warnings?: string[] } | null)?.warnings ?? []).join(' '),
   );
@@ -155,6 +157,13 @@ function OpenDocument({ user, onSignOut, document: doc, onChange, onGone }: Open
     });
   }
 
+  function openHistory() {
+    void autosave.saveNow().then(() => {
+      if (isClean()) setShowingHistory(true);
+      else setNotice('Your latest changes are not saved yet. Open the history once they are.');
+    });
+  }
+
   function dismissNotice() {
     setNotice('');
     void navigate('.', { replace: true, state: null }); // so a refresh does not repeat an import notice
@@ -184,6 +193,11 @@ function OpenDocument({ user, onSignOut, document: doc, onChange, onGone }: Open
             <SaveStatus state={autosave.state} onRetry={autosave.saveNow} />
           ) : (
             <span className="save">View only</span>
+          )}
+          {canEdit && (
+            <button className="icon-button" onClick={openHistory} aria-label="Version history" title="Version history">
+              <History size={19} />
+            </button>
           )}
           <button className={doc.role === 'owner' ? 'primary' : ''} onClick={() => setSharing(true)}>
             {doc.role === 'owner' ? <UserPlus size={17} /> : <Users size={17} />}
@@ -219,6 +233,17 @@ function OpenDocument({ user, onSignOut, document: doc, onChange, onGone }: Open
         <EditorContent editor={editor} />
       </main>
 
+      {showingHistory && (
+        <HistoryDialog
+          documentId={doc.id}
+          baseVersion={() => version.current}
+          onRestored={(restored) => {
+            showVersion(restored);
+            setShowingHistory(false);
+          }}
+          onClose={() => setShowingHistory(false)}
+        />
+      )}
       {sharing && (
         <ShareDialog document={doc} user={user} onClose={() => setSharing(false)} onLeft={() => void navigate('/')} />
       )}
