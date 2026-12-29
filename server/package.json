@@ -1,0 +1,42 @@
+{
+  "name": "@draftroom/server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsc-watch --noClear -p tsconfig.build.json --onSuccess \"node dist/main.js\"",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@draftroom/shared": "^1.0.0",
+    "@electric-sql/pglite": "^0.6.4",
+    "@nestjs/common": "^12.8.0",
+    "@nestjs/core": "^12.8.0",
+    "@nestjs/jwt": "^12.0.6",
+    "@nestjs/platform-express": "^12.8.0",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "jsdom": "^31.3.0",
+    "mammoth": "^1.13.1",
+    "marked": "^18.4.5",
+    "pg": "^8.23.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2"
+  },
+  "devDependencies": {
+    "@nestjs/testing": "^12.8.0",
+    "@types/express": "^5.0.6",
+    "@types/jsdom": "^30.0.0",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/supertest": "^7.2.1",
+    "docx": "^9.22.0",
+    "supertest": "^7.3.2",
+    "tsc-watch": "^8.0.0",
+    "vitest": "^5.1.2"
+  }
+}

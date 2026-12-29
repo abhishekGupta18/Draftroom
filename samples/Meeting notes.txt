@@ -1,0 +1,6 @@
+Meeting notes
+
+Agreed to ship the import flow first.
+Ben writes the draft, Chloe reviews.
+
+Next meeting on Thursday.

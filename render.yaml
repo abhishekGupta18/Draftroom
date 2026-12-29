@@ -1,0 +1,20 @@
+# Render Blueprint: one free web service serves both the API and the frontend.
+# The database is Neon, because Render's own free Postgres is deleted after 30 days.
+services:
+  - type: web
+    name: draftroom
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.24.0
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false # Render asks for this once: paste the Neon connection string

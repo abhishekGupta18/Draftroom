@@ -1,0 +1,1 @@
+{"name":"@draftroom/shared","version":"1.0.0","private":true,"type":"module","main":"index.js","types":"index.d.ts","dependencies":{"@tiptap/core":"^3.35.3","@tiptap/pm":"^3.35.3","@tiptap/starter-kit":"^3.35.3"}}
