@@ -2,7 +2,19 @@
 
 ## Tools
 
-Claude (Opus 5.6, in the Claude app), working in a sandbox where it could write code, run it and drive a browser.
+- **Claude (Opus 5.6, in the Claude app)** for the code, tests and documentation. It worked in a sandbox where it could write code, run it and drive a browser.
+- **Claude (Sonnet 5.5)** for the first Git commit.
+
+## How I worked with it
+
+I directed the work and Claude did the implementation: the code, the tests and the first drafts of these documents.
+
+- **Staged the work.** I gave Claude the brief, then took it one stage at a time: build, run on my machine, publish, database, deploy, one more feature.
+- **Set the limits.** Hosting had to cost nothing, so the billing plan was checked before anything was created.
+- **Asked for proof before shipping.** I had version history tested on my local copy before I pushed it, and the live site checked again after each deploy.
+- **Decided the scope.** Once the core app was live, I looked at the optional features again, added version history, and stopped there.
+- **Reviewed the result.** I reviewed the code and checked the app's flow again myself after version history was in.
+- **Ran and released it.** I ran the app locally, published the repository, and set up the Render deployment and its database connection with Claude's help.
 
 ## Where it sped things up
 
@@ -22,13 +34,12 @@ Claude (Opus 5.6, in the Claude app), working in a sandbox where it could write 
 | SQLite file, or Render's free Postgres | **Rejected.** Render's free tier wipes local files on restart and deletes free databases after 30 days. The app uses Neon. |
 | Saving the editor's HTML | **Rejected.** Checked JSON keeps structure and avoids stored scripts. |
 
-TODO (Abhishek): add what you personally changed or rejected after reviewing the code.
+Three of these problems showed up only in screenshots of the running app, not in the API tests, so the main flows were checked in a real browser as well.
 
 ## How it was verified
 
 - **Correctness:** 24 API tests run the real app over HTTP against an in-memory Postgres, with nothing mocked.
 - **UX:** a scripted browser run covered create, format, reload, share, view-only, conflict, removing access, import, going offline and delete, with screenshots checked at desktop and phone width.
 - **Reliability:** the same browser run was repeated in production mode against a real Postgres 16 server, including a restart to confirm the data stayed. Version history was then tested as an upgrade of that database, with documents saved by the earlier version.
-- **Live site:** Claude repeated the access, import, conflict and delete checks against the deployed app, then created, formatted and reloaded a document in the browser. This was before version history was added.
-
-TODO (Abhishek): add what you tested by hand, locally and on the live URL.
+- **Live site:** Claude repeated the access, import, conflict and delete checks against the deployed app, then created, formatted and reloaded a document in the browser. It repeated the access and conflict checks after version history went live, and tested saving, viewing and restoring versions there.
+- **By hand:** I ran the app locally before publishing it, and went through the flow again after the last feature was added.
