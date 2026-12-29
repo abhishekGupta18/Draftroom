@@ -25,7 +25,7 @@ Maya Rao, Ben Carter and Chloe Diaz. No passwords: pick one on the first screen.
 2. As Maya, choose **Import file** and use `samples/Project brief.docx`.
 3. Choose **Share** and give `ben@draftroom.test` **Can view**. Ben sees it under **Shared with you** when you return to his tab, without a toolbar.
 4. Change Ben to **Can edit**. His open document becomes editable within 10 seconds.
-5. Type in both tabs within a few seconds of each other. The later save is refused and offers a choice instead of overwriting.
+5. Put the two tabs in separate windows, side by side. Type a word in one, then straight away (within half a second) click into the other and type. One save is refused and offers a choice instead of overwriting. If you wait longer, the second window simply picks up the first person's change.
 6. Open **Version history** (the clock icon), pick an earlier version and restore it.
 
 ## Status
